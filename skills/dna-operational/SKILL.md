@@ -129,6 +129,20 @@ tool — every surface that calls it is derived from it. Its outcome is the
 entity's new state (`approve` leaves a loan `approved`): write no separate
 "done" wording.
 
+- **An output that refers to one record of another entity creates that
+  record.** `add-line` on a `shopping-list`, with the output `line` →
+  `shopping-line`, makes a line each time it runs. The line holds the inputs
+  whose names match its attributes, the list in its reference to
+  `shopping-list`, and its initial state. The result names the line under
+  `output.line`.
+- **An output with `many` values creates nothing.** To make several records,
+  declare an Action on their entity and perform it once for each record.
+- **A reference input only names a record.** To change or remove that record,
+  declare an Action on the record's own entity, for example `remove` on
+  `shopping-line` that moves it to `removed`.
+- **A record with no state is in its entity's `initial` state.** This includes
+  a record seeded before its entity had a state attribute.
+
 ### Operation
 
 One Action, performed by one **actor** (a role id) on one **target** (target

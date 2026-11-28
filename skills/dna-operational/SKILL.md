@@ -212,6 +212,15 @@ No expressions.
 - **Relation:** `{ "related": "commerce/shopper-places-order", "from": {
   "subject": "actor" }, "to": { "subject": "target" } }` holds when that
   structure relationship connects the two. Omit `path` for the bare subject.
+- **Who the actor is:** the actor is a sign-in (`user_…`) or an agent
+  credential, and a record stores an instance id such as `tim`. To connect
+  them, mark the attribute that holds a person's sign-in `principal: true` on
+  a `string` attribute: `{ "name": "signIn", "type": "string", "principal":
+  true }`. A relation that reads the bare actor then reads the records whose
+  principal attribute holds the caller's sign-in, and so does
+  `"principal": "actingFor"` for an agent's person. Without a principal
+  attribute, the relation compares the stored id with the actor's own `id`,
+  which a sign-in never matches. Ask the person where sign-ins are kept.
 
 ### Defaults
 

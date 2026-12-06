@@ -21,6 +21,7 @@ skill is only operational DNA: what the business is made of, and what it does.
 | Structure | `structure/v1` | Domain vocabulary — entities, attributes, relationships |
 | Behaviour | `behaviour/v1` | What that domain does — Actions, Operations, Workflows, Policies, Defaults |
 | Access | `access/v1` | Who may do what at the organization or one workspace — groups (organization only), policies, defaults (experimental) |
+| View | `view/v1` | A layout of records for one job — sections, columns, params — that `render` draws (experimental) |
 
 Author **structure first**, then behaviour that names that domain. A set holds
 at most one behaviour document per domain. Ids are kebab-case and stable once
@@ -129,6 +130,11 @@ tool — every surface that calls it is derived from it. Its outcome is the
 entity's new state (`approve` leaves a loan `approved`): write no separate
 "done" wording.
 
+- **An input whose name matches an attribute of the Action's entity is written
+  to the record.** `update-item` on an `active` item, with `from: [active]` and
+  `to: active`, sets the `buyQuantity` and `notes` it is given and keeps the
+  attributes it is not given. An input never sets the state: only `transition.to`
+  does. The result names each change in an `updated` effect.
 - **An output that refers to one record of another entity creates that
   record.** `add-line` on a `shopping-list`, with the output `line` →
   `shopping-line`, makes a line each time it runs. The line holds the inputs
@@ -139,9 +145,15 @@ entity's new state (`approve` leaves a loan `approved`): write no separate
   declare an Action on their entity and perform it once for each record.
 - **A reference input only names a record.** To change or remove that record,
   declare an Action on the record's own entity, for example `remove` on
-  `shopping-line` that moves it to `removed`.
+  `shopping-line` that moves it to `removed`. When the organization holds
+  records of the referenced entity, the id must name one of them, or the act
+  is refused `invalid_request`. A reference to an entity with no records
+  (an id kept elsewhere) is not checked.
 - **A record with no state is in its entity's `initial` state.** This includes
   a record seeded before its entity had a state attribute.
+- **Changing an instance's `values` updates its record on `apply`,** but only
+  the values no Action has changed since. `apply` names the values it wrote
+  under `updated` and the ones it left under `kept`. It never moves the state.
 
 ### Operation
 
@@ -300,6 +312,82 @@ A group is a reusable condition over a principal; `{ "group": "editors" }` is th
 same as writing its condition in place. Ask who is in each group — do not guess
 the attribute it reads. A Workspace may not store access documents or enforce
 these policies yet: draft them, and say so when the person asks to save.
+
+## View (`view/v1`, experimental)
+
+A view is a layout of records that a person uses again and again, such as the
+weekly shopping form. It holds no data and no business rule. Write it once,
+apply it like a domain, and draw it with `render`. Do not rebuild the same form
+by hand each time.
+
+```json
+{
+  "dna": "view/v1",
+  "id": "weekly-shop",
+  "name": "Weekly shop",
+  "domain": "kitchen",
+  "params": [{ "name": "weekOf", "type": "date" }],
+  "layout": "form-table",
+  "sections": [
+    { "id": "meals", "label": "Meals",
+      "source": { "entity": "planned-meal", "as": "day",
+        "where": [{ "path": "weekPlan.weekOf", "value": { "param": "weekOf" } }],
+        "via": [{ "attribute": "meal" },
+                { "entity": "recipe-line", "by": "meal", "as": "line" },
+                { "attribute": "item" }] },
+      "groupBy": "day.day",
+      "defaults": { "count": { "path": "line.quantity" } } },
+    { "id": "additional", "label": "Additional items",
+      "source": { "entity": "item", "where": [{ "path": "isStaple", "value": true }] },
+      "groupBy": "category", "sort": [{ "path": "name" }] }
+  ],
+  "columns": [
+    { "id": "item", "label": "Item", "path": "name" },
+    { "id": "store", "label": "Store", "path": "preferredStore", "widget": "select", "editable": true },
+    { "id": "count", "label": "Count", "type": "number", "widget": "stepper", "editable": true, "default": 0, "min": 0 }
+  ],
+  "styles": [{ "column": "count", "value": 0, "style": "muted", "scope": "row" }]
+}
+```
+
+- A section's `source` reads the records of `entity` that meet each `where`
+  test, then walks `via`: `{ "attribute" }` follows a reference forward, and
+  `{ "entity", "by" }` walks back to the records whose `by` refers to the
+  current one. The rows are the records the last step reaches.
+- Each step's `as` names its record. A path whose first segment is such a name
+  reads that record (`line.quantity`); any other path reads the row.
+- A column with `path` takes its type and options from the model: an enum
+  gives a select its values, and a reference gives the records of its entity.
+  A column without `path` is an input and gives its own `type`.
+- `defaults` on a section overrides a column's `default` for its rows. A
+  default may be `{ "cases": [{ "when": [tests], "value": … }, { "value": … }] }`:
+  the first case whose tests hold, such as 0 for a line taken from stock.
+- A `groupBy` path that starts at an earlier name (`day.day`) keeps a group
+  for each record of that name, also one that reaches no rows. `groupLabel`
+  adds values after the group's label (`["day.meal.name"]` gives "Sat — Make
+  your own"). `empty` is what a group with no rows says ("Nothing to buy").
+- A style with `"scope": "row"` styles the whole row, such as an item held at 0.
+- With `layout: "form-table"`, an MCP Apps client draws a form: a select or a
+  number for each editable column, and a muted row drawn quieter.
+- The `id` may not be a built-in render view's name (`erd`, `workflow-state`, …).
+- `render` with `view: "weekly-shop"` and `params: { "weekOf": "2026-12-12" }`
+  returns a Markdown table per group in `rendering`, and the sections, groups,
+  rows and column schema in `shape` (kind `form`). It shows only the records
+  the caller may read, and needs `run:read` as well as `design:read`.
+- `submit` makes the form act: `action` is an Action of the domain's
+  behaviour, `target` the record each act is on (often `{ "param": "list" }`),
+  `when` the test a row meets to be sent (`count gt 0`), and `input` each
+  input, read from the row's cell (`{ "column": "count" }`), its record's id
+  (`{ "row": "id" }`) or given. A section's `submitInput` replaces inputs for
+  its rows. `apply` checks the Action and its inputs. Without the target's
+  param, the form has no submit.
+- The form's submit button calls `act` with `batch`: one item per row, each
+  decided as if its business tool were called alone. The same `act` batch
+  works for an agent: `act({ batch: [{ tool, target, input }, …], envelope })`
+  performs up to 100 business Actions in one call, and a held or refused item
+  does not stop the others. With `mode: "atomic"`, all items commit together:
+  if one would be held or refused, nothing is written and the result names it
+  in `batch.aborted`. The form's submit is atomic.
 
 ## Non-negotiables
 

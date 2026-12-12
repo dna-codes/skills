@@ -369,7 +369,7 @@ by hand each time.
 - A style with `"scope": "row"` styles the whole row, such as an item held at 0.
 - With `layout: "form-table"`, an MCP Apps client draws a form: a select or a
   number for each editable column, and a muted row drawn quieter.
-- The `id` may not be a built-in render view's name (`erd`, `workflow-state`, …).
+- The `id` may not be a built-in render view's name, standard or old (`er-diagram`, `sequence`, `erd`, `workflow-state`, …).
 - `render` with `view: "weekly-shop"` and `params: { "weekOf": "2026-12-12" }`
   returns a Markdown table per group in `rendering`, and the sections, groups,
   rows and column schema in `shape` (kind `form`). It shows only the records

@@ -57,6 +57,11 @@ one deal can share a `parties` vocabulary and differ by instances.
 - **Relationship** — an edge between entities (including into domains named in
   `uses`).
 - **`uses`** — other domain ids whose entities this one may refer to.
+- **Union reference** — a reference whose `entity` lists two or more entities,
+  `"entity": ["parties/person", "parties/organization"]`, points at one record
+  of any of them. Its value names the entity: `{ "entity": "parties/person",
+  "id": "p-ada" }`. Use it for a payer, a holder or an assignee that may be a
+  person or a firm, not two optional references.
 
 Do not put Actions, policies, or workflows in a structure document.
 
@@ -117,6 +122,9 @@ organization's fleet, not the domain.
   when anyone the policies allow may act.
 - **Does:** an Operation's `actor` is the one role id that performs it in a
   workflow.
+- **Specializes:** a role may declare `"is": "underwriter"`, the one role it
+  specializes. Who fills `senior-underwriter` fills `underwriter` too, so an
+  Action's `actors` names `underwriter` alone. No cycles.
 - In a condition, `{ "role": "senior-underwriter" }` holds when the principal
   fills that role. A `route` or `require_approval` effect names roles:
   `{ "effect": "require_approval", "performer": "role", "refs": ["committee"] }`.
@@ -141,8 +149,12 @@ entity's new state (`approve` leaves a loan `approved`): write no separate
   whose names match its attributes, the list in its reference to
   `shopping-list`, and its initial state. The result names the line under
   `output.line`.
-- **An output with `many` values creates nothing.** To make several records,
-  declare an Action on their entity and perform it once for each record.
+- **An output with `many` values creates nothing,** unless an input of the same
+  name pairs it. Then the input is **nested**: a list of objects, each the
+  attributes of a record the act creates. `submit-sales-report` with input and
+  output `lines` → many `sale` creates the report and one sale per line in one
+  act, each referring to the report. A bad line refuses the whole act with its
+  path (`/lines/1/units`). Items do not nest.
 - **A reference input only names a record.** To change or remove that record,
   declare an Action on the record's own entity, for example `remove` on
   `shopping-line` that moves it to `removed`. When the organization holds
@@ -160,6 +172,26 @@ entity's new state (`approve` leaves a loan `approved`): write no separate
 One Action, performed by one **actor** (a role id) on one **target** (target
 defaults to the Action's entity). Workflows are written over Operations so the
 same Action can appear twice with different performers.
+
+- **Fixed inputs:** `"with": { "kind": "author" }` fixes an input to a literal.
+  An act performs the Operation whose actor the caller fills and whose fixed
+  values match; the caller need not send them. One Action, two Operations,
+  instead of `open-author-account` and `open-publisher-account`.
+- **Triggers:** an Operation may start with no one asking.
+  - `"trigger": { "entity": "order", "state": "cancelled" }`: each time a
+    record of that entity enters that entity state (not a workflow state).
+  - `"trigger": { "every": "P1M" }`: once per calendar period, in UTC
+    (`PT1H`, `P1D`, `P1W`, `P1M`, `P3M`, `P6M`, `P1Y`).
+  - `via: [{ "entity": "shipment", "by": "order" }]` walks back to the records
+    acted on; `via: [{ "attribute": "statement" }]` walks forward. Each record
+    the Action can start from is acted on once.
+  - `each: { "path": "account.outlets", "as": "outlet" }` acts once per item of
+    a `many` attribute, with the item as that input.
+  - `when` is a condition on each record acted on (`target`).
+  - The triggered act gets the triggering record in its one reference input to
+    that entity. A trigger makes work due for the role; whoever fills the role
+    does it, and policies still govern it. Never write a trigger chain that
+    leads back to its start (`trigger-cycle`).
 
 ### Workflow
 
@@ -179,6 +211,10 @@ A state machine over Operations for a multi-step process.
   "unusable" }` leaves as soon as that one ends that way and stops the others.
   An unguarded transition on a region waits for all of them. Put guarded
   transitions first. The state's own Operations (a withdrawal) leave at once.
+- **Guard on the record:** a transition's `when` may be a condition on the
+  record the workflow runs on, after the act: `{ "subject": "target", "path":
+  "purpose", "op": "in", "value": ["rate-and-term-refinance"] }`. A condition
+  that cannot be read does not hold. Keep an unguarded fallback after it.
 
 ### Policy (who may do what, and business rules)
 
@@ -227,6 +263,11 @@ hand-write a second rule language in code.
 
 `when` is closed: predicates, `allOf`, `anyOf`, `not`, and three more forms.
 No expressions.
+
+- **Paths cross references:** on `target` and `input`, `account.agreement.status`
+  follows each reference to its record. At most 3 crossings, and a `many`
+  reference only as the last segment. A missing record makes the predicate
+  unreadable, so it does not hold.
 
 - **Group:** `{ "group": "editors" }`, or with `"principal": "actingFor"` to test
   the person or organization an agent acts for. Groups are defined only in the

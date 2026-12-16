@@ -319,6 +319,11 @@ A record shows up as a card. Three things in DNA decide what that card says.
   the customer-care lead's approval."). Keep internal reasoning and other
   people's names out of it.
 
+A page reads the same words out. It shows an Action's `description` when it asks
+a person to confirm or fill in that Action, an input's `description` under its
+field, and the descriptions of the policies that guard an Action as its help.
+Write all three for the person at the screen, not for another author.
+
 ## Access (`access/v1`, experimental)
 
 Two homes, each with its own document, named by `home`:

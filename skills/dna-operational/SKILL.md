@@ -62,6 +62,16 @@ one deal can share a `parties` vocabulary and differ by instances.
   of any of them. Its value names the entity: `{ "entity": "parties/person",
   "id": "p-ada" }`. Use it for a payer, a holder or an assignee that may be a
   person or a firm, not two optional references.
+- **Value rules** on an attribute or an Action's input say what a value must
+  look like, in JSON Schema's words: `format` (`email` or `uri`), `pattern`,
+  `minLength` and `maxLength` on a `string`, and `minimum` and `maximum` on a
+  `number` or an `integer`. Write the rule the business enforces, not one
+  you guess: `{ "name": "email", "type": "string", "format": "email" }`, or a
+  password with `minLength: 8` and a `pattern` whose `description` says what
+  it asks for, because a refusal quotes the description. A password typed
+  twice is a second input with `"sameAs": "password"`. The tool, the server
+  and the form all refuse a value that breaks a rule, so a direct API call
+  cannot skip it.
 
 Do not put Actions, policies, or workflows in a structure document.
 

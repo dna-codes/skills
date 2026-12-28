@@ -146,7 +146,12 @@ organization's fleet, not the domain.
 
 - **Can do:** an Action's `actors` lists the role ids that may perform it, and
   it is enforced. Anyone outside them is refused before policies run. Omit it
-  when anyone the policies allow may act.
+  when the roles of its Operations are all that may perform it. An Action with
+  neither can be performed by nobody.
+- **The public:** everybody who acts fills a role, somebody without an account
+  too. For an Action open to anyone, declare that role, such as `visitor`, and
+  name it. Where a `shopper` may do all a visitor may, give `shopper` the line
+  `"is": "visitor"`.
 - **Does:** an Operation's `actor` is the one role id that performs it in a
   workflow.
 - **Specializes:** a role may declare `"is": "underwriter"`, the one role it

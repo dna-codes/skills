@@ -35,6 +35,20 @@ call `render` and show its `rendering` exactly as returned; do not draw your own
 https://dna.codes/agents/docs/definitions.md. The human-readable companion is
 https://dna.codes/docs/operational.
 
+### From a source to a model
+
+Read the whole conversation, document or codebase first. Then work in this order:
+
+1. **Domains.** Ask who defines each noun. An entity goes in the domain that defines it, an
+   Operation in the domain that performs it, and a workflow in the domain accountable for it.
+2. **Entities.** Ask whether two nouns are one thing, or one noun is two: a deal is not a loan.
+   Give an entity a state only when the business talks about its states.
+3. **Relationships.** Write one each time the business says that two things are connected.
+4. **Actions.** A different meaning is a different Action: `cancel` and `void` are two, although
+   both end an order. A different performer is a different Operation on the same Action.
+5. **Workflows.** Write only the paths somebody described. When nobody said what happens after a
+   payment fails, leave that path out and ask.
+
 ## Structure (`structure/v1`)
 
 A **domain** is a vocabulary, not a tenant and not a database. Three firms in
@@ -55,7 +69,10 @@ one deal can share a `parties` vocabulary and differ by instances.
 - **Entity** — a kind of thing the domain knows about (attributes, including
   state when the entity has a lifecycle).
 - **Relationship** — an edge between entities (including into domains named in
-  `uses`).
+  `uses`), read as from, name, to: `customer` — places → `order`. The edge is the
+  fact. Its optional `attribute` (`order.customer`) names the reference that
+  stores it. Leave out `cardinality` when nobody said it. A connection with facts
+  of its own, such as a cart line, is an entity.
 - **`uses`** — other domain ids whose entities this one may refer to.
 - **Union reference** — a reference whose `entity` lists two or more entities,
   `"entity": ["parties/person", "parties/organization"]`, points at one record
@@ -210,6 +227,17 @@ A state machine over Operations for a multi-step process.
 - **Name each state by its work or its outcome.** A state that is not final is
   the work done in it, a verb and a noun ("Review findings"). A final state is
   the outcome ("Signed off"). Ids stay short and never change.
+- **A transition** is `{ on, status?, when?, to }`. `on` names an Operation of the
+  state, or `all` for any one of them.
+
+  | Write | Moves on when |
+  | --- | --- |
+  | `{ "on": "pack-order", "to": "packed" }` | `pack-order` completes |
+  | `{ "on": "authorize-payment", "status": "failed", "to": "payment-declined" }` | `authorize-payment` fails |
+  | `{ "on": "check-stock", "when": { "field": "stock", "equals": "short" }, "to": "cancelling" }` | it completes with that output |
+  | `{ "on": "all", "status": "failed", "to": "voiding" }` | any Operation of the state fails |
+
+  Give every state a way in.
 - **`mainPath`** lists the state ids of the usual path, from `initial`, each
   reachable from the one before. It may end at a long-lived state that is not
   final (`production`).

@@ -176,6 +176,11 @@ tool — every surface that calls it is derived from it. Its outcome is the
 entity's new state (`approve` leaves a loan `approved`): write no separate
 "done" wording.
 
+- **Name it with the verb alone: `Ask`, `Approve`, `Refund`.** The name stands on
+  a button and on the line between two steps, where a person sees what it is
+  about. Add a second word only when the verb does not say enough, such as
+  `Take Back` or `Mark Paid`, and never `Mark as Paid`. The step carries the
+  longer words, such as `Ask for a refund`.
 - **An input whose name matches an attribute of the Action's entity is written
   to the record.** `update-item` on an `active` item, with `from: [active]` and
   `to: active`, sets the `buyQuantity` and `notes` it is given and keeps the

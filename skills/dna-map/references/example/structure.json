@@ -1,0 +1,34 @@
+{
+  "dna": "structure/v1",
+  "id": "workshop",
+  "name": "Workshop",
+  "description": "Bikes that customers bring in, and what the workshop does with them.",
+  "entities": [
+    {
+      "id": "ticket",
+      "name": "Ticket",
+      "description": "One bike that a customer brought in, with what is wrong and what it costs.",
+      "attributes": [
+        { "name": "status", "type": "state", "states": ["written", "estimated", "agreed", "ready", "paid", "returned"], "initial": "written" },
+        { "name": "problem", "type": "string", "description": "What is wrong with the bike." },
+        { "name": "estimate", "type": "number", "description": "What the repair will cost, in dollars." },
+        { "name": "customer", "type": "reference", "entity": "customer", "description": "Who brought the bike." }
+      ]
+    },
+    {
+      "id": "customer",
+      "name": "Customer",
+      "description": "Somebody who brings a bike.",
+      "attributes": [{ "name": "phone", "type": "string", "description": "Where the shop calls about the price." }]
+    },
+    {
+      "id": "newsletter",
+      "name": "Newsletter",
+      "description": "The news of one month.",
+      "attributes": [{ "name": "status", "type": "state", "states": ["draft", "sent"], "initial": "draft" }]
+    }
+  ],
+  "relationships": [
+    { "id": "customer-brings-bike", "name": "brings", "description": "The customer whose bike it is.", "from": "customer", "to": "ticket", "attribute": "ticket.customer" }
+  ]
+}

@@ -89,6 +89,12 @@ one deal can share a `parties` vocabulary and differ by instances.
   twice is a second input with `"sameAs": "password"`. The tool, the server
   and the form all refuse a value that breaks a rule, so a direct API call
   cannot skip it.
+- **Unit** on a `number` or an `integer` says what it counts, so a person reads
+  "$530,000", "31%" or "30 days". Money stays two attributes, and the amount
+  names the other: `"unit": { "attribute": "currency" }`. A part of one, such as
+  0.31, has `"unit": "share"`. Anything else is a unit such as `day`, `month` or
+  `kilogram`; `grammar` has the list. Give an Action's input the same unit as
+  the attribute it sets. A plain count, such as a quantity or a score, has none.
 
 Do not put Actions, policies, or workflows in a structure document.
 

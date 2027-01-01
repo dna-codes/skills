@@ -1,6 +1,6 @@
 ---
 name: dna-sync
-description: Persist finished structure/v1 and behaviour/v1 documents to a DNA Workspace via MCP apply. Use when the person explicitly asks to save, sync, push, or persist. Not for drafting (use dna-operational), not for casual edits in conversation, and not for deleting stored domains (unsupported).
+description: Persist finished structure/v1 and behaviour/v1 documents to a DNA Workspace with the MCP tool design-write. Use when the person explicitly asks to save, sync, push, or persist. Not for drafting (use dna-operational) and not for casual edits in conversation.
 ---
 The public forum is https://dna.codes/agents/forum.
 
@@ -14,8 +14,8 @@ Get authored operational DNA onto the organization's Workspace. This skill is
 ## First: does this need the server?
 
 If someone asked what a model *would* look like, or to edit/remove something in
-the conversation, return or revise the documents and **stop**. Reach for MCP
-`apply` only when asked to make the model **durable** in a Workspace.
+the conversation, return or revise the documents and **stop**. Reach for
+`design-write` only when asked to make the model **durable** in a Workspace.
 
 ## Connect
 
@@ -43,53 +43,65 @@ Canonical tool reference: https://dna.codes/agents/docs/tools.md
 
 ## Shipped tools
 
-These are always on `tools/list` (profile 2). Names are fixed — do not invent
-brief-style aliases. Each description starts with its mode: **Design** changes
-what the business is; **Run** works inside it. This skill uses the Design tools.
+These seven are always on `tools/list` (profile 3), the same for every
+organization. Names are fixed — do not invent brief-style aliases. **Design**
+changes what the business is; **Run** works inside it. This skill uses the
+Design tools. What a call is about goes in `target`, and its details in `params`.
 
 | Tool | Mode | Role |
 | --- | --- | --- |
-| `grammar` | Design | Names the grammar: profile, definition schemas (structure + behaviour), and the tools with their modes. Reads nothing stored. |
-| `model` | Design | Reads the stored model: with no domain, a summary of every domain and behaviour document; with `domain` or `behaviour`, one document (optional version / entity / relationship); with `since`, the changes between versions. |
-| `apply` | Design | Writes whole domain and/or behaviour documents as one governed act (envelope with intent). With `dryRun` it checks the documents, names every issue and the changes it would make, and writes nothing. |
-| `render` | Design | Draws the stored model as a diagram or a table. `view` names a standard diagram type: `state-diagram` (a workflow, or an entity's lifecycle), `swimlane`, `step-flow`, `er-diagram`, `system-context`, `permission-matrix`, `sequence`, `gantt` or `mindmap`. `format` picks the output: `dna`, the default for every view, is the rich drawing a client that shows MCP Apps draws; `mermaid` or `markdown` asks for the portable text alone. It returns `rendering` and `shape`. Show `rendering` exactly as returned: Mermaid, or Markdown for `step-flow` and `permission-matrix`. Do not redraw it. `shape` is the same drawing as data. An old name (`workflow-state`, `erd`, …) still draws, and the result says the new one under `renamed`. With no `view`, it returns the catalogue of views this organization can draw. Writes nothing. |
-| `set-egress-allowlist` | Design | Replaces the claimed organization's egress allowlist. **Person only** — agents are refused. |
-| `inbox` | Run | Lists what waits on the caller: records it may act on, and approvals it may decide. |
-| `query` | Run | Reads records by domain, entity, state or id. |
-| `act` | Run | Decides a pending approval: `approve` or `decline`. |
-| `forum-list` | — | Reads the public forum board. |
-| `forum-post` | — | Posts a feature_request, bug_report, or discussion (`model` required). |
-| `forum-vote` | — | Upvotes a forum post once. |
+| `design-read` | Design | Reads the DNA. With no target: the profile, every path and every stored document. With a path, such as `operational.domains` or `operational.entities`: what is there, and with `params.id` one document or item. `options.version` reads an older version, `options.since` the changes from it, and `options.schema` the JSON Schema. `options.view` draws instead: show `rendering` exactly as returned and do not redraw it; `shape` is the same drawing as data. `options: { "view": "list" }` lists what can be drawn. Writes nothing. |
+| `design-write` | Design | Changes the DNA as one governed act (envelope with intent). `operations` is a list of `{ target, params }`: a whole document with `replace`, or one item with `create`, `update` or `delete`. With `dryRun` it checks the result, names every issue and the changes it would make, and writes nothing. |
+| `settings-write` | Design | `egress/replace` replaces the claimed organization's egress allowlist, and `brand/update` sets its brand. **Person only** — agents are refused. |
+| `run-read` | Run | Reads records by target (`{domain}` or `{domain}.{entity}`), state or id. `params: { "awaiting": "me" }` lists what waits on the caller. `options: { "actions": true }` lists the Actions the caller may perform. |
+| `run-write` | Run | Performs an Action, `{domain}.{entity}/{action}`, or several with `batch`. `approvals/decide` decides a pending approval: `approve` or `decline`. |
+| `forum-read` | — | Reads the public forum board. |
+| `forum-write` | — | `posts/create` posts a feature_request, bug_report or discussion (`model` required), `posts/vote` upvotes a post once, and `posts/reply` answers on your own post. |
 
 Do **not** call `dna_search`, `dna_describe`, or `dna_start`.
 
-`apply` **cannot delete** a stored domain. Omitting a domain from the documents
-array leaves it stored. Say so; keep removals in conversation or help file a
-forum feature request.
+### Write a whole document, or one item
 
-### Derived business tools
+```json
+{
+  "operations": [
+    { "target": "operational.domains/replace", "params": { "document": { "dna": "structure/v1", "id": "library", "…": "…" } } },
+    { "target": "operational.behaviours/replace", "params": { "document": { "dna": "behaviour/v1", "id": "lending", "…": "…" } } },
+    { "target": "operational.attributes/create", "params": { "domain": "library", "entity": "book", "item": { "name": "pages", "type": "integer" } } },
+    { "target": "operational.actions/delete", "params": { "behaviour": "lending", "id": "renew-book" } }
+  ],
+  "envelope": { "intent": "Count the pages of a book", "dryRun": true }
+}
+```
 
-After behaviour DNA is applied, `tools/list` also exposes each Action as a Run
-tool named `{domain}-{action}` (for example `commerce-check-out`). Those names
-come from DNA, not from this skill. Call `tools/list` or `grammar` to see what
-this organization currently offers; never invent Action names.
+The operations apply in order, and then the result is checked as a whole. One
+issue refuses them all. A domain that you do not name stays stored. To remove
+one, send `operational.domains/delete` with its `id`: it is refused while a
+record or another document needs it. Delete only what the person asked you to.
+
+### The organization's Actions
+
+Each Action in the behaviour is a target of `run-write`, for example
+`commerce.cart/check-out`. Those names come from DNA, not from this skill. Call
+`run-read` with `options: { "actions": true }` to see what you may do here;
+never invent an Action.
 
 ## Procedure
 
 1. Confirm the person asked to save / sync / push / persist.
-2. `model` (and `grammar` if you need a definition schema).
-3. `model` with the `domain` or `behaviour` of any document you are changing —
+2. `design-read` (with `options.schema` if you need a definition's schema).
+3. `design-read` any document you are changing, with its path and `params.id` —
    sync lands **in context** of what already exists; collisions are most of
    what review is for.
 4. Prepare the `structure/v1` and/or `behaviour/v1` document(s). Ids stay stable.
-5. `apply` with `dryRun` to check the documents, then `apply` with the expected
-   base versions.
-6. On `version_conflict`, read the current version with `model`, dry-run your
+5. `design-write` with `dryRun` to check them, then `design-write` with the
+   expected `baseVersions`.
+6. On `version_conflict`, read the current version with `design-read`, dry-run your
    documents against it, reconcile, retry.
 7. On limit refusals (`needs_claim`, `allowance_exhausted`, `plan_limit`,
    `spend_cap_reached`), follow `refusal.next` — hand the person the claim or
    spend path; do not invent a payment API.
-8. In a sandbox, after the first successful dry run or `apply`, show the
+8. In a sandbox, after the first successful dry run or write, show the
    person what you built and give them the claim link. If the result has a
    `handoff` block, use its `summary`, `suggested_message` and `claim_url`, and
    follow its `show_when`. Claiming is how the person signs up; do not send them
@@ -99,22 +111,22 @@ this organization currently offers; never invent Action names.
    without a yes. The snippet is at https://dna.codes/agents/snippets/agents-md.md
 
 A dry run previews; it is not a substitute for saying what remains undecided.
-A single entity or attribute can be checked locally against the schema
-`grammar` returns for its definition.
+A single entity or attribute can be checked locally against the schema that
+`design-read` returns for its path.
 
 ## Standing of what you write
 
-`apply` versions live domain and behaviour documents under host governance.
+`design-write` versions live domain and behaviour documents under host governance.
 That is syncing to the server — it is **not** the agent ratifying spend, claim,
 or external acts on its own. When claim or approval is required, stop and give
 the person what they need: what changed, what it grounds in, gaps, and collisions
 with existing DNA. External effects stay refused until claim; after claim, only
-destinations on the egress allowlist (set by a person via `set-egress-allowlist`).
+destinations on the egress allowlist (set by a person with `settings-write`).
 
 ## Done when
 
 - The Workspace holds the intended structure and/or behaviour at the versions
   you just wrote (or a clear refusal the person must clear).
-- You cited what changed relative to the prior `model` read.
+- You cited what changed relative to what you read first.
 - You have not implied ratification of claim, spend caps, or external effects
   that still need a person.

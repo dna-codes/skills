@@ -21,17 +21,17 @@ skill is only operational DNA: what the business is made of, and what it does.
 | Structure | `structure/v1` | Domain vocabulary — entities, attributes, relationships |
 | Behaviour | `behaviour/v1` | What that domain does — Actions, Operations, Workflows, Policies, Defaults |
 | Access | `access/v1` | Who may do what at the organization or one workspace — groups (organization only), policies, defaults (experimental) |
-| View | `view/v1` | A layout of records for one job — sections, columns, params — that `render` draws (experimental) |
+| View | `view/v1` | A layout of records for one job — sections, columns, params — that `design-read` draws (experimental) |
 
 Author **structure first**, then behaviour that names that domain. A set holds
 at most one behaviour document per domain. Ids are kebab-case and stable once
 written.
 
-**Stay in the conversation.** Do not call `apply` without `dryRun`, and do not
-read `model` unless look-up of stored DNA is needed for the craft. Optional:
-`grammar` (via MCP,
-when connected) for live JSON Schemas. To show a person stored DNA as a diagram,
-call `render` and show its `rendering` exactly as returned; do not draw your own. Without MCP, follow the shapes below and
+**Stay in the conversation.** Do not call `design-write` without `dryRun`, and do not
+read stored DNA unless the craft needs it. Optional, when MCP is connected:
+`design-read` with `options: { "schema": true }` for the live JSON Schemas. To
+show a person stored DNA as a diagram, call `design-read` with `options.view`
+and show its `rendering` exactly as returned; do not draw your own. Without MCP, follow the shapes below and
 https://dna.codes/agents/docs/definitions.md. The human-readable companion is
 https://dna.codes/docs/operational.
 
@@ -93,7 +93,7 @@ one deal can share a `parties` vocabulary and differ by instances.
   "$530,000", "31%" or "30 days". Money stays two attributes, and the amount
   names the other: `"unit": { "attribute": "currency" }`. A part of one, such as
   0.31, has `"unit": "share"`. Anything else is a unit such as `day`, `month` or
-  `kilogram`; `grammar` has the list. Give an Action's input the same unit as
+  `kilogram`; the schema of `operational.attributes` has the list. Give an Action's input the same unit as
   the attribute it sets. A plain count, such as a quantity or a score, has none.
 
 Do not put Actions, policies, or workflows in a structure document.
@@ -206,8 +206,8 @@ entity's new state (`approve` leaves a loan `approved`): write no separate
   (an id kept elsewhere) is not checked.
 - **A record with no state is in its entity's `initial` state.** This includes
   a record seeded before its entity had a state attribute.
-- **Changing an instance's `values` updates its record on `apply`,** but only
-  the values no Action has changed since. `apply` names the values it wrote
+- **Changing an instance's `values` updates its record when you save,** but only
+  the values no Action has changed since. `design-write` names the values it wrote
   under `updated` and the ones it left under `kept`. It never moves the state.
 
 ### Operation
@@ -417,7 +417,7 @@ these policies yet: draft them, and say so when the person asks to save.
 
 A view is a layout of records that a person uses again and again, such as the
 weekly shopping form. It holds no data and no business rule. Write it once,
-apply it like a domain, and draw it with `render`. Do not rebuild the same form
+save it like a domain, and draw it with `design-read`. Do not rebuild the same form
 by hand each time.
 
 ```json
@@ -469,9 +469,9 @@ by hand each time.
 - A style with `"scope": "row"` styles the whole row, such as an item held at 0.
 - With `layout: "form-table"`, an MCP Apps client draws a form: a select or a
   number for each editable column, and a muted row drawn quieter.
-- The `id` may not be a built-in render view's name, standard or old (`er-diagram`, `sequence`, `erd`, `workflow-state`, …).
-- `render` with `view: "weekly-shop"` and `params: { "weekOf": "2026-12-12" }`
-  returns a Markdown table per group in `rendering`, and the sections, groups,
+- The `id` may not be `list` or the name of a built-in view, standard or old (`er-diagram`, `sequence`, `erd`, `workflow-state`, …).
+- `design-read` with
+  `options: { "view": "weekly-shop", "params": { "weekOf": "2026-12-12" } }` returns a Markdown table per group in `rendering`, and the sections, groups,
   rows and column schema in `shape` (kind `form`). It shows only the records
   the caller may read, and needs `run:read` as well as `design:read`.
 - `submit` makes the form act: `action` is an Action of the domain's
@@ -479,12 +479,12 @@ by hand each time.
   `when` the test a row meets to be sent (`count gt 0`), and `input` each
   input, read from the row's cell (`{ "column": "count" }`), its record's id
   (`{ "row": "id" }`) or given. A section's `submitInput` replaces inputs for
-  its rows. `apply` checks the Action and its inputs. Without the target's
+  its rows. `design-write` checks the Action and its inputs. Without the target's
   param, the form has no submit.
-- The form's submit button calls `act` with `batch`: one item per row, each
-  decided as if its business tool were called alone. The same `act` batch
-  works for an agent: `act({ batch: [{ tool, target, input }, …], envelope })`
-  performs up to 100 business Actions in one call, and a held or refused item
+- The form's submit button calls `run-write` with `batch`: one item per row, each
+  decided as if it were sent alone. The same batch works for an agent:
+  `run-write({ batch: [{ target, params }, …], envelope })`
+  performs up to 100 Actions in one call, and a held or refused item
   does not stop the others. With `mode: "atomic"`, all items commit together:
   if one would be held or refused, nothing is written and the result names it
   in `batch.aborted`. The form's submit is atomic.
@@ -511,4 +511,4 @@ by hand each time.
 - Open questions are listed explicitly — not silently filled in.
 - Documents are ordinary JSON ready for [`dna-sync`](../dna-sync/SKILL.md) **when
   the person asks to save**. This skill never writes them to a server.
-- Removals and experiments stay here too — `apply` cannot delete a stored domain.
+- Removals and experiments stay here too, until the person asks to save.

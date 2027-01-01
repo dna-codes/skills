@@ -484,10 +484,11 @@ by hand each time.
 - The form's submit button calls `run-write` with `batch`: one item per row, each
   decided as if it were sent alone. The same batch works for an agent:
   `run-write({ batch: [{ target, params }, …], envelope })`
-  performs up to 100 Actions in one call, and a held or refused item
+  performs up to 100 Actions in one call, in order, and a held or refused item
   does not stop the others. With `mode: "atomic"`, all items commit together:
-  if one would be held or refused, nothing is written and the result names it
-  in `batch.aborted`. The form's submit is atomic.
+  if one would be held or refused, nothing is written, no approval is asked
+  for, and the result names the item in `batch.aborted`. The form's submit is
+  atomic. With `dryRun: true`, the result says what would come of each item.
 
 ## Non-negotiables
 
